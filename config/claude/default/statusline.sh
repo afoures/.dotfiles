@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # claude code status line: context, cost and cache on the left; rate limits, version, model and
 # effort on the right
-#   46.2k (5%) · $1.23 · →14:35          5h 2% · 7d 10% · v2.1.318 | Opus 5.5 · medium
+#   46.2k (5%) · $1.23 · →14:35    5h 2% ↻16:00 · 7d 10% ↻Thu 09h · v2.1.318 | Opus 5.5 · medium
 # percentages turn green → yellow (≥50%) → red (≥80%); the cache expiry is blue, or yellow "cold";
 # labels, separators, cost and version are dimmed; tokens, model and effort stay plain.
 # leave a small margin so the line never wraps
@@ -17,6 +17,19 @@ jq -r --argjson cols "$cols" '
   def segments: map(select(. != null));
   # join segments with a dim separator, returning one flat list of parts
   def joined: [ to_entries[] | (if .key > 0 then [" · " | dim] else [] end) + .value ] | add // [];
+  # reset time as epoch seconds; accept a number or an ISO 8601 string
+  def epoch: if type == "number" then . elif type == "string"
+    then (sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | try fromdateiso8601 catch null) else null end;
+  # a window: label, used %, then a dim reset time (HH:MM today, else weekday + hour)
+  def window($label; $fmt):
+    if .used_percentage == null then null
+    else [($label | dim), (.used_percentage | pct)]
+      + ((.resets_at | epoch) as $r
+         | if $r == null or $r <= now then []
+           elif ($r | strflocaltime("%F")) == (now | strflocaltime("%F"))
+             then [[" ↻\($r | strflocaltime("%H:%M"))", "2"]]
+           else [[" ↻\($r | strflocaltime($fmt))", "2"]] end)
+    end;
 
   .context_window as $c
   | ($c.current_usage // {}) as $u
@@ -24,8 +37,8 @@ jq -r --argjson cols "$cols" '
   | [ (if $t >= 1000 then "\(($t / 100 | floor) / 10)k" else "\($t)" end | plain),
       (" (" | plain), (($c.used_percentage // 0) | pct), (")" | plain) ] as $ctx
 
-  | (.rate_limits.five_hour.used_percentage | if . == null then null else [("5h " | dim), pct] end) as $five
-  | (.rate_limits.seven_day.used_percentage | if . == null then null else [("7d " | dim), pct] end) as $seven
+  | (.rate_limits.five_hour // {} | window("5h "; "%a %H:%M")) as $five
+  | (.rate_limits.seven_day // {} | window("7d "; "%a %Hh")) as $seven
 
   # claude code re-runs the status line at expiry, but that timer can be late (sleep, idle), so
   # check the clock here too instead of trusting a possibly stale `warm`
