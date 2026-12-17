@@ -1,17 +1,13 @@
 {
-  "tui": "fullscreen",
-  "theme": "dark-ansi",
-  "statusLine": {
-    "type": "command",
-    "command": "bash ~/.config/claude/default/statusline.sh",
-    "refreshInterval": 30
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   },
-  "outputStyle": "Concise",
-  "model": "opus[1m]",
-  "skipWorkflowUsageWarning": true,
   "permissions": {
     "defaultMode": "auto"
   },
+  "model": "opus[1m]",
   "hooks": {
     "SessionStart": [
       {
@@ -24,5 +20,17 @@
         ]
       }
     ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.config/claude/default/statusline.sh",
+    "refreshInterval": 30
+  },
+  "outputStyle": "Concise",
+  "tui": "fullscreen",
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark-ansi",
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true
   }
 }

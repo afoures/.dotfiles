@@ -2,7 +2,8 @@
 # claude code status line: context, cost and cache on the left; rate limits, version, model and
 # effort on the right
 #   46.2k (5%) · $1.23 · →14:35    5h 2% ↻16:00 · 7d 10% ↻Thu 09h · v2.1.318 | Opus 5.5 · medium
-# percentages turn green → yellow (≥50%) → red (≥80%); the cache expiry is blue, or yellow "cold";
+# rate-limit percentages turn green → yellow (≥50%) → red (≥80%); the context % fades from green
+# through yellow to red as it nears auto-compaction; the cache expiry is blue, or yellow "cold";
 # labels, separators, cost and version are dimmed; tokens, model and effort stay plain.
 # leave a small margin so the line never wraps
 cols=$(( ${COLUMNS:-80} - 4 ))
@@ -12,6 +13,12 @@ jq -r --argjson cols "$cols" '
   def plain: [., ""];
   def level: if . >= 80 then "31" elif . >= 50 then "33" else "32" end;
   def pct: [ "\(round)%", level ];
+  # truecolor gradient over 0–100: green → yellow at 50 → red at 100
+  def mix($a; $b; $t): $a + ($b - $a) * $t | round;
+  def gradient: ([[., 0] | max, 100] | min) as $p
+    | (if $p < 50 then [[80, 200, 120], [230, 200, 60], $p / 50]
+       else [[230, 200, 60], [230, 70, 70], ($p - 50) / 50] end) as [$a, $b, $t]
+    | "38;2;\(mix($a[0]; $b[0]; $t));\(mix($a[1]; $b[1]; $t));\(mix($a[2]; $b[2]; $t))";
   def raw: map(.[0]) | join("");
   def styled: map(if .[1] == "" then .[0] else "\u001b[\(.[1])m\(.[0])\u001b[0m" end) | join("");
   def segments: map(select(. != null));
@@ -34,8 +41,14 @@ jq -r --argjson cols "$cols" '
   .context_window as $c
   | ($c.current_usage // {}) as $u
   | (($u.input_tokens // 0) + ($u.cache_creation_input_tokens // 0) + ($u.cache_read_input_tokens // 0)) as $t
+  # used_percentage is measured against the effective window (~400k on a 1M model, where
+  # auto-compaction happens): it drives the color, while the number shown is the share of the
+  # real window size, falling back to the reported value if the size is missing
+  | (if ($c.context_window_size // 0) > 0 then $t * 100 / $c.context_window_size
+     else ($c.used_percentage // 0) end) as $real
+  | [ "\($real | round)%", ($c.used_percentage // $real | gradient) ] as $pct
   | [ (if $t >= 1000 then "\(($t / 100 | floor) / 10)k" else "\($t)" end | plain),
-      (" (" | plain), (($c.used_percentage // 0) | pct), (")" | plain) ] as $ctx
+      (" (" | plain), $pct, (")" | plain) ] as $ctx
 
   | (.rate_limits.five_hour // {} | window("5h "; "%a %H:%M")) as $five
   | (.rate_limits.seven_day // {} | window("7d "; "%a %Hh")) as $seven

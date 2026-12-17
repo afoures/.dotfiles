@@ -38,7 +38,16 @@ alias delete_DSfiles="find . -name '.DS_Store' -type f -delete"
 
 alias g="git"
 alias gu="git undo"
-function gc { git commit -m "$*" }   # "$*": `gc fix the thing` is one message
+# `gc -a --no-verify fix the thing`: leading -flags go to git, the rest is one message
+# (use --opt=value for flags with values; `--` ends flags)
+function gc {
+  local -a flags
+  while [[ $1 == -* ]]; do
+    [[ $1 == -- ]] && { shift; break }
+    flags+=("$1"); shift
+  done
+  git commit "${flags[@]}" -m "$*"
+}
 alias gs="git status"
 alias gss="git status -s"
 alias gcl="git clone"
