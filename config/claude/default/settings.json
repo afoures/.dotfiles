@@ -36,5 +36,6 @@
   "tui": "fullscreen",
   "skipWorkflowUsageWarning": true,
   "theme": "dark-ansi",
-  "autoScrollEnabled": false
+  "autoScrollEnabled": false,
+  "autoMemoryEnabled": false
 }
